@@ -390,6 +390,10 @@
             <input id="brk-link" placeholder="Link Daftar (https://...)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
             <button onclick="addBrokerUI()" class="gold-grad text-slate-950 rounded-xl text-xs font-black py-2">+ Tambah Broker</button>
           </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="text-[11px] font-bold text-slate-400">Upload Gambar / Logo Broker (opsional):</label>
+            <input id="brk-image" type="file" accept="image/*" class="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[11px] file:font-black file:bg-amber-500 file:text-slate-950 hover:file:opacity-90" />
+          </div>
           <div id="owner-brokers-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2"></div>
         </div>
 
@@ -1036,6 +1040,7 @@
       if (!el) return;
       el.innerHTML = state.brokers.map(b => `
         <div class="glass rounded-2xl p-4 flex flex-col gap-2">
+          ${b.image ? `<div class="w-full h-36 rounded-xl overflow-hidden bg-slate-900/80 border border-slate-800 mb-1"><img src="${b.image}" alt="${b.name}" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'" /></div>` : ''}
           <h3 class="text-sm font-black text-white">${b.name}</h3>
           <p class="text-xs text-amber-400 font-bold">${b.rebate || 'Rebate Tersedia'}</p>
           <a href="${b.link || '#'}" target="_blank" class="mt-2 inline-block text-center py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Daftar Broker</a>
@@ -1594,9 +1599,12 @@
       if (ownerBrokers) {
         ownerBrokers.innerHTML = (state.brokers || []).map(b => `
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
-            <div class="min-w-0">
-              <b class="text-white block truncate">${b.name}</b>
-              <p class="text-[10px] text-amber-400 truncate">${b.rebate || 'Rebate Tersedia'}</p>
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${b.image ? `<img src="${b.image}" alt="${b.name}" class="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0" />` : `<div class="w-10 h-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-amber-400 font-black text-xs shrink-0">${String(b.name || 'B').slice(0, 2).toUpperCase()}</div>`}
+              <div class="min-w-0">
+                <b class="text-white block truncate">${b.name}</b>
+                <p class="text-[10px] text-amber-400 truncate">${b.rebate || 'Rebate Tersedia'}</p>
+              </div>
             </div>
             <button onclick="deleteBrokerUI('${b.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold shrink-0">Hapus</button>
           </div>`).join('') || '<p class="text-xs text-slate-400 col-span-full">Belum ada broker yang ditambahkan.</p>';
@@ -1680,22 +1688,34 @@
     }
 
     function addBrokerUI() {
-      const b = {
-        id: 'BRK-' + Date.now(),
-        name: document.getElementById('brk-name').value.trim(),
-        rebate: document.getElementById('brk-rebate').value.trim(),
-        link: document.getElementById('brk-link').value.trim()
+      const name = document.getElementById('brk-name').value.trim();
+      const rebate = document.getElementById('brk-rebate').value.trim();
+      const link = document.getElementById('brk-link').value.trim();
+      const file = document.getElementById('brk-image')?.files?.[0];
+      if (!name || !link) { showToast('Nama broker & link daftar wajib diisi!'); return; }
+
+      const submitBroker = (imgData) => {
+        const b = { id: 'BRK-' + Date.now(), name, rebate, link, image: imgData || '' };
+        showLoading(true);
+        callGAS('saveBroker', b).then(res => {
+          applyServerData(res);
+          document.getElementById('brk-name').value = '';
+          document.getElementById('brk-rebate').value = '';
+          document.getElementById('brk-link').value = '';
+          const fileInput = document.getElementById('brk-image');
+          if (fileInput) fileInput.value = '';
+          showLoading(false);
+          showToast('Broker rekomendasi ditambahkan!');
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
       };
-      if (!b.name || !b.link) { showToast('Nama broker & link daftar wajib diisi!'); return; }
-      showLoading(true);
-      callGAS('saveBroker', b).then(res => {
-        applyServerData(res);
-        document.getElementById('brk-name').value = '';
-        document.getElementById('brk-rebate').value = '';
-        document.getElementById('brk-link').value = '';
-        showLoading(false);
-        showToast('Broker rekomendasi ditambahkan!');
-      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => submitBroker(reader.result);
+        reader.readAsDataURL(file);
+      } else {
+        submitBroker('');
+      }
     }
 
     function deleteBrokerUI(id) {
