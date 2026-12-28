@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FXGold Signal Pro Terminal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #020617; color: #f8fafc; overflow-x: hidden; }
+    .gold-grad { background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%); }
+    .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.7); }
+    @keyframes logoPulse { 0%,100% { filter: drop-shadow(0 0 6px rgba(245,158,11,.5)); transform: scale(1); } 50% { filter: drop-shadow(0 0 18px rgba(251,191,36,.95)); transform: scale(1.06); } }
+    @keyframes logoFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes logoSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .logo-pulse { animation: logoPulse 2.2s ease-in-out infinite; }
+    .logo-float { animation: logoFloat 3s ease-in-out infinite; }
+    .logo-spin { animation: logoSpin 8s linear infinite; }
+    .visa-card { position: relative; overflow: hidden; transition: transform .3s ease, box-shadow .3s ease; }
+    .visa-card:hover { transform: translateY(-6px) scale(1.015); box-shadow: 0 24px 48px -12px rgba(245,158,11,.35); }
+    .visa-card::before {
+      content: ''; position: absolute; top: -50%; left: -60%; width: 60%; height: 200%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,.16), transparent);
+      transform: rotate(25deg); transition: left .75s ease; pointer-events: none;
+    }
+    .visa-card:hover::before { left: 130%; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay" class="fixed inset-0 z-[999] bg-slate-950/90 backdrop-blur-sm hidden items-center justify-center flex-col gap-3">
+    <div class="w-12 h-12 border-4 border-amber-500/30 border-t-amber-400 rounded-full animate-spin"></div>
+    <p class="text-xs font-bold tracking-widest text-amber-400 uppercase">Memuat Terminal...</p>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[1000] hidden px-4 py-3 rounded-xl bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-bold shadow-2xl"></div>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 glass border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-200">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+      <div id="brand-logo-wrap" class="w-10 h-10 rounded-xl gold-grad flex items-center justify-center text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20 overflow-hidden">
+        FX
+      </div>
+      <div>
+        <h1 id="brand-app-name" class="text-sm sm:text-base font-black tracking-tight text-white">FXGOLD SIGNAL PRO</h1>
+        <p id="env-badge" class="text-[10px] font-bold text-amber-400 uppercase tracking-wider"></p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="user-badge" class="hidden sm:inline-flex items-center px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">Tamu / Publik</span>
+      <button id="btn-auth" onclick="openLoginModal()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black hover:opacity-90 transition">Login</button>
+      <button id="btn-logout" onclick="logout()" class="hidden px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold hover:bg-rose-500/30 transition">Logout</button>
+    </div>
+  </header>
+
+  <div class="flex min-h-[calc(100vh-65px)]">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-[65px] left-0 z-30 w-64 h-[calc(100vh-65px)] bg-slate-950/95 lg:bg-slate-950 border-r border-slate-800/80 p-3 flex flex-col gap-1 transition-transform -translate-x-full lg:translate-x-0 overflow-y-auto">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard</button>
+      <button data-tab="signals" onclick="switchTab('signals')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="zap" class="w-4 h-4"></i> Live Signals</button>
+      <button data-tab="chart" onclick="switchTab('chart')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="candlestick-chart" class="w-4 h-4"></i> Market Chart</button>
+      <button data-tab="news" onclick="switchTab('news')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="newspaper" class="w-4 h-4"></i> Jadwal News</button>
+      <button data-tab="journal" onclick="switchTab('journal')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="book-open" class="w-4 h-4"></i> Jurnal & Pips</button>
+      <button data-tab="portfolio" onclick="switchTab('portfolio')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="briefcase" class="w-4 h-4"></i> Portofolio</button>
+      <button data-tab="brokers" onclick="switchTab('brokers')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="building-2" class="w-4 h-4"></i> Broker & Rebate</button>
+      <button data-tab="winners" onclick="switchTab('winners')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="trophy" class="w-4 h-4"></i> Pemenang Lucky Draw</button>
+      <button data-tab="packages" onclick="switchTab('packages')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="credit-card" class="w-4 h-4"></i> Membership & Paket</button>
+      <button data-tab="activation" onclick="switchTab('activation')" class="nav-btn flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 transition"><i data-lucide="shield-check" class="w-4 h-4"></i> Aktivasi Paket</button>
+      <div class="my-2 border-t border-slate-800/80"></div>
+      <button id="nav-owner" data-tab="owner" onclick="switchTab('owner')" class="nav-btn hidden items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-black text-amber-400 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 transition"><i data-lucide="crown" class="w-4 h-4"></i> Owner Panel</button>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-4 sm:p-6 max-w-full overflow-x-hidden space-y-6">
+
+      <!-- DASHBOARD -->
+      <section id="tab-dashboard" class="space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold text-slate-400">Total Sinyal</p><p id="stat-total" class="text-2xl font-black text-white mt-1">0</p></div>
+          <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold text-slate-400">Win Rate</p><p id="stat-winrate" class="text-2xl font-black text-emerald-400 mt-1">0%</p></div>
+          <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold text-slate-400">Total Pips</p><p id="stat-pips" class="text-2xl font-black text-amber-400 mt-1">0</p></div>
+          <div class="glass rounded-2xl p-4"><p class="text-[11px] font-bold text-slate-400">Total Member</p><p id="stat-members" class="text-2xl font-black text-sky-400 mt-1">0</p></div>
+        </div>
+        <div class="glass rounded-2xl p-5">
+          <h2 class="text-sm font-black text-white mb-4 flex items-center gap-2"><i data-lucide="trending-up" class="w-4 h-4 text-amber-400"></i> Grafik Akumulasi Pips</h2>
+          <div class="h-64 w-full"><canvas id="pipsChartDashboard"></canvas></div>
+        </div>
+      </section>
+
+      <!-- LIVE SIGNALS -->
+      <section id="tab-signals" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-white">Live Signals</h2>
+            <p id="signals-subtitle" class="text-xs text-slate-400">Pantau sinyal aktif dan portofolio hasil trading.</p>
+          </div>
+        </div>
+        <div id="signals-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- MARKET CHART -->
+      <section id="tab-chart" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-lg font-black text-white">Market Chart Terminal</h2>
+          <select id="chart-symbol" onchange="renderChart()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-amber-400">
+            <optgroup label="Metals (Gold & Silver)">
+              <option value="OANDA:XAUUSD">XAUUSD (Gold)</option>
+              <option value="OANDA:XAGUSD">XAGUSD (Silver)</option>
+            </optgroup>
+            <optgroup label="Forex Major">
+              <option value="FX:EURUSD">EURUSD</option>
+              <option value="FX:GBPUSD">GBPUSD</option>
+              <option value="FX:USDJPY">USDJPY</option>
+              <option value="FX:USDCHF">USDCHF</option>
+              <option value="FX:AUDUSD">AUDUSD</option>
+              <option value="FX:USDCAD">USDCAD</option>
+              <option value="FX:NZDUSD">NZDUSD</option>
+            </optgroup>
+            <optgroup label="Forex Minor / Cross">
+              <option value="FX:EURJPY">EURJPY</option>
+              <option value="FX:GBPJPY">GBPJPY</option>
+              <option value="FX:EURGBP">EURGBP</option>
+              <option value="FX:EURCHF">EURCHF</option>
+              <option value="FX:AUDJPY">AUDJPY</option>
+              <option value="FX:CADJPY">CADJPY</option>
+              <option value="FX:CHFJPY">CHFJPY</option>
+              <option value="FX:EURAUD">EURAUD</option>
+              <option value="FX:EURCAD">EURCAD</option>
+              <option value="FX:GBPAUD">GBPAUD</option>
+              <option value="FX:GBPCAD">GBPCAD</option>
+              <option value="FX:GBPCHF">GBPCHF</option>
+              <option value="FX:NZDJPY">NZDJPY</option>
+            </optgroup>
+            <optgroup label="Crypto">
+              <option value="BINANCE:BTCUSDT">BTCUSDT</option>
+              <option value="BINANCE:ETHUSDT">ETHUSDT</option>
+              <option value="BINANCE:SOLUSDT">SOLUSDT</option>
+              <option value="BINANCE:BNBUSDT">BNBUSDT</option>
+              <option value="BINANCE:XRPUSDT">XRPUSDT</option>
+              <option value="BINANCE:ADAUSDT">ADAUSDT</option>
+              <option value="BINANCE:DOGEUSDT">DOGEUSDT</option>
+              <option value="BINANCE:AVAXUSDT">AVAXUSDT</option>
+              <option value="BINANCE:DOTUSDT">DOTUSDT</option>
+              <option value="BINANCE:LINKUSDT">LINKUSDT</option>
+              <option value="BINANCE:MATICUSDT">MATICUSDT</option>
+            </optgroup>
+            <optgroup label="Indeks & Saham Global">
+              <option value="NASDAQ:NDX">US100 (NASDAQ)</option>
+              <option value="SP:SPX">US500 (S&P 500)</option>
+              <option value="TVC:DJI">US30 (Dow Jones)</option>
+              <option value="NASDAQ:AAPL">AAPL (Apple)</option>
+              <option value="NASDAQ:NVDA">NVDA (Nvidia)</option>
+              <option value="NASDAQ:TSLA">TSLA (Tesla)</option>
+              <option value="NASDAQ:MSFT">MSFT (Microsoft)</option>
+              <option value="NASDAQ:AMZN">AMZN (Amazon)</option>
+              <option value="NASDAQ:GOOGL">GOOGL (Alphabet)</option>
+              <option value="NASDAQ:META">META (Meta)</option>
+            </optgroup>
+          </select>
+        </div>
+        <div id="tv-chart-container" class="glass rounded-2xl overflow-hidden w-full h-[520px] lg:h-[760px]"></div>
+      </section>
+
+      <!-- NEWS -->
+      <section id="tab-news" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">Jadwal News & Economic Calendar</h2>
+        <div id="news-default-wrap" class="glass rounded-2xl overflow-hidden h-[680px]"></div>
+        <div id="news-custom-wrap" class="hidden glass rounded-2xl p-4 overflow-x-auto"></div>
+      </section>
+
+      <!-- JOURNAL -->
+      <section id="tab-journal" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-black text-white">Jurnal, Rekap & Pips</h2>
+            <p class="text-xs text-slate-400">Semua sinyal yang sudah selesai (TP/SL/Invalid) otomatis masuk ke rekap ini.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="recap-period" onchange="renderJournal()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-amber-300">
+              <option value="all">Semua Periode</option>
+              <option value="week">Rekap Mingguan (7 Hari)</option>
+              <option value="month">Rekap Bulanan (30 Hari)</option>
+            </select>
+            <button onclick="exportJournalPDF()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black flex items-center gap-1.5">
+              <i data-lucide="file-down" class="w-4 h-4"></i> Export PDF
+            </button>
+          </div>
+        </div>
+        <div id="journal-recap-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+        <div class="glass rounded-2xl p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr><th class="py-2 pr-3">Hari, Tanggal & Jam</th><th class="py-2 pr-3">Pair</th><th class="py-2 pr-3">Arah</th><th class="py-2 pr-3">Entry</th><th class="py-2 pr-3">SL</th><th class="py-2 pr-3">TP1</th><th class="py-2 pr-3">Status</th><th class="py-2">Pips</th></tr>
+            </thead>
+            <tbody id="journal-tbody" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PORTOFOLIO MQL5 -->
+      <section id="tab-portfolio" class="hidden space-y-4">
+        <div>
+          <h2 class="text-lg font-black text-white flex items-center gap-2"><i data-lucide="briefcase" class="w-5 h-5 text-amber-400"></i> Portofolio Live (MQL5)</h2>
+          <p class="text-xs text-slate-400">Performa akun & widget HTML MQL5 terverifikasi yang dapat dilihat publik dan member.</p>
+        </div>
+        <div id="portfolio-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch"></div>
+      </section>
+
+      <!-- BROKERS -->
+      <section id="tab-brokers" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">Broker Rekomendasi & Rebate</h2>
+        <div id="brokers-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- WINNERS -->
+      <section id="tab-winners" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">Galeri Pemenang Lucky Draw</h2>
+        <div id="winners-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- PACKAGES -->
+      <section id="tab-packages" class="hidden space-y-4">
+        <div>
+          <h2 class="text-lg font-black text-white">Membership & Paket Sinyal</h2>
+          <p class="text-xs text-slate-400">Pilih kartu keanggotaan eksklusif sesuai kebutuhan trading Anda.</p>
+        </div>
+        <div id="packages-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+      </section>
+
+      <!-- ACTIVATION -->
+      <section id="tab-activation" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">Aktivasi Paket & Konfirmasi Transfer</h2>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-black text-amber-400">Rekening Pembayaran Resmi</h3>
+            <div id="payment-methods-list" class="space-y-2"></div>
+          </div>
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-black text-white">Kirim Bukti Pembayaran</h3>
+            <select id="act-tier" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs"></select>
+            <input id="act-note" type="text" placeholder="Catatan / Nama Pengirim" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <input id="act-file" type="file" accept="image/*" class="w-full text-xs text-slate-400" />
+            <button onclick="submitActivation()" class="w-full py-2.5 rounded-xl gold-grad text-slate-950 text-xs font-black">Kirim Bukti Pembayaran</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- OWNER PANEL -->
+      <section id="tab-owner" class="hidden space-y-6">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-black text-amber-400 flex items-center gap-2"><i data-lucide="crown" class="w-5 h-5"></i> Owner Panel</h2>
+        </div>
+
+        <!-- AI Chart Scanner (Upload Screenshot Signal Mode SS) -->
+        <div class="glass rounded-2xl p-5 space-y-3 border border-amber-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-amber-400 flex items-center gap-2"><i data-lucide="scan-line" class="w-4 h-4"></i> AI Chart Scanner (Upload Screenshot Signal)</h3>
+              <p class="text-[11px] text-slate-400">Upload screenshot chart trading (Mode SS), Gemini Vision otomatis membaca semua order (1, 2, 3, 4+).</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 text-[10px] font-black">GEMINI VISION</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            <input id="ai-ss-file" type="file" accept="image/*" class="flex-1 text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-amber-500 file:text-slate-950 hover:file:opacity-90" />
+            <button onclick="scanScreenshotUI()" class="px-5 py-2.5 rounded-xl gold-grad text-slate-950 text-xs font-black flex items-center gap-2 whitespace-nowrap"><i data-lucide="sparkles" class="w-4 h-4"></i> Scan Screenshot</button>
+          </div>
+          <div class="pt-3 border-t border-slate-800/80 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-[11px] font-bold text-slate-400">Otomatis Kirim ke:</span>
+              <label class="flex items-center gap-1.5 text-sky-300 cursor-pointer px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700"><input id="pub-ch-tg" type="checkbox" checked class="accent-sky-500" /> Telegram</label>
+              <label class="flex items-center gap-1.5 text-emerald-300 cursor-pointer px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700"><input id="pub-ch-wa" type="checkbox" checked class="accent-emerald-500" /> WhatsApp</label>
+              <span class="ml-auto text-[10px] font-bold text-amber-400/90 flex items-center gap-1"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Wajib PIN Owner</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold text-slate-400">Tampilkan untuk Paket Member:</span>
+              <div id="pub-pkg-checks" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+          </div>
+          <div id="ai-ss-result" class="hidden space-y-2 pt-2"></div>
+        </div>
+
+        <!-- Kelola Paket -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-white">Kelola Paket Membership</h3>
+            <button onclick="addPackageUI()" class="px-3 py-1.5 rounded-xl gold-grad text-slate-950 text-xs font-black">+ Tambah Paket</button>
+          </div>
+          <div id="owner-packages-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Kelola Rekening Owner -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-black text-white flex items-center gap-2"><i data-lucide="landmark" class="w-4 h-4 text-amber-400"></i> Kelola Rekening Pembayaran (Bank / E-Wallet / Crypto)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <select id="pay-provider" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-amber-300">
+              <option value="BCA">🏦 BCA</option>
+              <option value="Mandiri">🏦 Mandiri</option>
+              <option value="BRI">🏦 BRI</option>
+              <option value="BNI">🏦 BNI</option>
+              <option value="DANA">💳 DANA</option>
+              <option value="OVO">💳 OVO</option>
+              <option value="GoPay">💳 GoPay</option>
+              <option value="ShopeePay">💳 ShopeePay</option>
+              <option value="USDT (TRC20)">🪙 USDT (TRC20)</option>
+              <option value="USDT (BEP20)">🪙 USDT (BEP20)</option>
+              <option value="QRIS">📱 QRIS</option>
+            </select>
+            <input id="pay-number" placeholder="No. Rekening / Wallet" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <input id="pay-holder" placeholder="Atas Nama" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <button onclick="addPaymentUI()" class="gold-grad text-slate-950 rounded-xl text-xs font-black py-2">+ Tambah Rekening</button>
+          </div>
+          <div id="owner-payments-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2"></div>
+        </div>
+
+        <!-- Kelola Member -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-black text-white">Kelola Member & Verifikasi Transfer</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="text-slate-400 border-b border-slate-800">
+                <tr><th class="py-2 pr-3">Nama</th><th class="py-2 pr-3">Username</th><th class="py-2 pr-3">Paket</th><th class="py-2 pr-3">Status</th><th class="py-2">Aksi</th></tr>
+              </thead>
+              <tbody id="owner-members-tbody" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Branding & Upload Logo -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-black text-amber-400 flex items-center gap-2"><i data-lucide="palette" class="w-4 h-4"></i> Branding & Upload Logo Brand</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <input id="cfg-app-name" placeholder="Nama Aplikasi" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-logo-url" placeholder="URL Logo (opsional)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <select id="cfg-logo-anim" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2">
+              <option value="">Efek: Normal</option>
+              <option value="logo-pulse">Efek: Pulse Glow</option>
+              <option value="logo-float">Efek: Float</option>
+              <option value="logo-spin">Efek: Spin</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="cfg-logo-file" type="file" accept="image/*" class="text-xs text-slate-400" />
+            <button onclick="saveBrandingUI()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Simpan Branding & Logo</button>
+          </div>
+        </div>
+
+        <!-- Pengaturan Jadwal News -->
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-black text-white flex items-center gap-2"><i data-lucide="newspaper" class="w-4 h-4 text-amber-400"></i> Pengaturan Jadwal News</h3>
+          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+            <input id="cfg-news-default" type="checkbox" class="accent-amber-500" /> Aktifkan News Bawaan (TradingView Economic Calendar)
+          </label>
+          <textarea id="cfg-news-custom" rows="3" placeholder="Kode HTML/iframe widget news tambahan dari situs lain (opsional)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono"></textarea>
+          <button onclick="saveNewsConfigUI()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Simpan Pengaturan News</button>
+        </div>
+
+        <!-- Kelola Portofolio MQL5 -->
+        <div class="glass rounded-2xl p-5 space-y-3 border border-emerald-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-emerald-400 flex items-center gap-2"><i data-lucide="briefcase" class="w-4 h-4"></i> Kelola Portofolio MQL5 (Multi Widget HTML)</h3>
+              <p class="text-[11px] text-slate-400">Tambahkan lebih dari satu kode widget HTML/iframe MQL5. Gunakan tombol ON/OFF untuk menampilkan atau menyembunyikan di menu Portofolio publik & member.</p>
+            </div>
+          </div>
+          <div class="space-y-2 text-xs">
+            <input id="porto-title" placeholder="Judul Portofolio (contoh: Akun Real XAUUSD #1)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <textarea id="porto-code" rows="3" placeholder="Tempel kode HTML / iframe widget MQL5 di sini..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono"></textarea>
+            <button onclick="addPortfolioUI()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">+ Tambah Portofolio MQL5</button>
+          </div>
+          <div id="owner-portfolio-list" class="space-y-2 pt-2"></div>
+        </div>
+
+        <!-- Integrasi API & Keamanan Owner -->
+        <div class="glass rounded-2xl p-5 space-y-4 border border-sky-500/30">
+          <h3 class="text-sm font-black text-sky-400 flex items-center gap-2"><i data-lucide="key-round" class="w-4 h-4"></i> Integrasi API (Telegram, WhatsApp, Gemini) & Keamanan Owner</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <input id="cfg-tg-token" placeholder="Telegram Bot Token" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-tg-chatid" placeholder="Telegram Chat ID" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-wa-phone" placeholder="WhatsApp Phone (628...)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-wa-apikey" placeholder="CallMeBot WA API Key" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-gemini-key" placeholder="Gemini Vision API Key" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 md:col-span-2" />
+          </div>
+          <div class="pt-3 border-t border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <input id="cfg-owner-user" placeholder="Username Owner" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-owner-pass" type="password" placeholder="Password Owner" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+            <input id="cfg-owner-pin" type="password" placeholder="PIN Owner" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveApiSecurityUI()" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Simpan API & Keamanan</button>
+            <button onclick="testTelegramUI()" class="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">Tes Kirim Telegram</button>
+          </div>
+        </div>
+
+        <!-- Lucky Draw Spinner -->
+        <div class="glass rounded-2xl p-5 space-y-4 border border-amber-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-amber-400 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4"></i> Lucky Draw Spinner & Rekam Video</h3>
+              <p class="text-[11px] text-slate-400">Pengaturan pemenang otomatis disembunyikan saat putar/rekam. Kartu pemenang (email & WA disensor) ikut terekam di dalam video.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 text-[10px] font-black">HD CANVAS RECORDER</span>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-center">
+            <div class="flex flex-col items-center gap-3">
+              <div class="relative w-72 h-72 sm:w-80 sm:h-80">
+                <canvas id="lucky-wheel-canvas" width="420" height="420" class="w-full h-full rounded-full border-4 border-amber-500/50 shadow-2xl shadow-amber-500/10 bg-slate-950"></canvas>
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[18px] border-t-amber-400 drop-shadow"></div>
+              </div>
+              <div class="flex flex-wrap justify-center gap-2">
+                <button id="btn-spin-wheel" onclick="spinLuckyWheel(false)" class="px-4 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Putar Roda</button>
+                <button id="btn-record-wheel" onclick="spinLuckyWheel(true)" class="px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> Rekam & Putar</button>
+              </div>
+              <p id="lucky-rec-status" class="text-[11px] font-bold text-amber-300 hidden"></p>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div id="lucky-secret-controls" class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                <label class="text-[11px] font-bold text-slate-400 block">Edit / Atur Pemenang (Tersembunyi saat Putar/Rekam)</label>
+                <select id="lucky-winner-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-amber-300 font-bold">
+                  <option value="">🎲 Acak Otomatis</option>
+                </select>
+                <input id="lucky-prize-title" placeholder="Judul Hadiah (contoh: Saldo $100)" value="Grand Prize Saldo $100" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+              </div>
+              <div id="lucky-result-box" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 space-y-2">
+                <p class="text-[10px] font-black text-amber-400 uppercase tracking-wider">🎉 Pemenang Terpilih</p>
+                <p id="lucky-win-name" class="text-base font-black text-white">-</p>
+                <p id="lucky-win-meta" class="text-[11px] text-slate-300">-</p>
+                <button onclick="publishLuckyWinnerUI()" class="w-full py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Publish ke Galeri Pemenang</button>
+              </div>
+              <a id="lucky-download-link" class="hidden w-full text-center py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">Download Video Rekaman (.webm)</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- LOGIN / REGISTER MODAL -->
+  <div id="login-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass w-full max-w-sm rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="auth-modal-title" class="text-sm font-black text-white">Login Akun</h3>
+        <button onclick="closeModal('login-modal')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex gap-2">
+        <button id="tab-auth-login" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">Login</button>
+        <button id="tab-auth-register" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold">Daftar</button>
+      </div>
+      <div id="auth-login-form" class="space-y-3">
+        <input id="login-user" placeholder="Username" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <input id="login-pass" type="password" placeholder="Password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <button onclick="submitLogin()" class="w-full py-2.5 rounded-xl gold-grad text-slate-950 text-xs font-black">Masuk</button>
+      </div>
+      <div id="auth-register-form" class="hidden space-y-3">
+        <input id="reg-name" placeholder="Nama Lengkap" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <input id="reg-user" placeholder="Username" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <input id="reg-pass" type="password" placeholder="Password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <input id="reg-wa" placeholder="WhatsApp (628...)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <input id="reg-email" placeholder="Email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+        <button onclick="submitRegister()" class="w-full py-2.5 rounded-xl gold-grad text-slate-950 text-xs font-black">Daftar Member</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN CONFIRM MODAL -->
+  <div id="pin-modal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass w-full max-w-xs rounded-2xl p-5 space-y-3">
+      <h3 class="text-sm font-black text-amber-400">Konfirmasi PIN Owner</h3>
+      <input id="pin-input" type="password" placeholder="Masukkan PIN Owner" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+      <div class="flex gap-2">
+        <button onclick="closeModal('pin-modal')" class="flex-1 py-2 rounded-xl bg-slate-800 text-xs font-bold">Batal</button>
+        <button onclick="confirmPinAction()" class="flex-1 py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Konfirmasi</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== API URL GOOGLE APPS SCRIPT (UNTUK GITHUB PAGES / CLOUDFLARE PAGES) =====
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbx4yMwEl1l_Fvv1SPqFY80VqV8qNH6WK5CTvWT39hwzvKnKDTNKww91yxKGj0HKgRRU/exec';
+
+    async function callGAS(action, payload = {}) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload })
+      });
+      const json = await res.json();
+      if (!json || json.success === false) {
+        throw new Error((json && json.error) || 'Gagal menghubungi server GAS.');
+      }
+      return json.data;
+    }
+
+    const DEFAULT_PACKAGES = [
+      { id: 'free', name: 'FREE', price: 'Rp 0', duration: 'Lifetime', features: ['1 Sinyal Terbaru', 'Akses Portofolio'] },
+      { id: 'pro', name: 'PRO', price: 'Rp 150.000', duration: '30 Hari', features: ['Semua Sinyal Major', 'Notifikasi Telegram'] },
+      { id: 'vip', name: 'VIP', price: 'Rp 300.000', duration: '30 Hari', features: ['Semua Sinyal + XAUUSD', 'Prioritas Support'] },
+      { id: 'vvip', name: 'VVIP', price: 'Rp 750.000', duration: 'Lifetime', features: ['Akses Penuh Selamanya', 'Mentoring & Lucky Draw'] }
+    ];
+
+    const DEFAULT_MENU_VISIBILITY = {
+      public: { dashboard: true, signals: true, chart: true, news: true, journal: true, portfolio: true, brokers: true, winners: true, packages: true, activation: false },
+      member: { dashboard: true, signals: true, chart: true, news: true, journal: true, portfolio: true, brokers: true, winners: true, packages: true, activation: true }
+    };
+
+    const MENU_LABELS = {
+      dashboard: 'Dashboard', signals: 'Live Signals / Portofolio', chart: 'Market Chart',
+      news: 'Jadwal News', journal: 'Jurnal & Pips', portfolio: 'Portofolio MQL5', brokers: 'Broker & Rebate',
+      winners: 'Pemenang Lucky Draw', packages: 'Membership & Paket', activation: 'Aktivasi Paket'
+    };
+
+    let state = {
+      currentTab: 'dashboard',
+      isOwner: false,
+      user: null,
+      signals: [],
+      registrations: [],
+      paymentMethods: [],
+      brokers: [],
+      luckyWinners: [],
+      config: {},
+      packages: DEFAULT_PACKAGES,
+      portfolios: [],
+      menuVis: DEFAULT_MENU_VISIBILITY,
+      pinCallback: null,
+      chartInst: null
+    };
+
+    const DUMMY_DATA = {
+      signals: [
+        { id: 'SIG-1', pair: 'XAUUSD', dir: 'BUY', entry: '2640.00', sl: '2632.00', tp1: '2655.00', tp2: '2670.00', status: 'TP1', pips: 150, note: 'ALL', createdat: '2026-12-26T09:15:00.000Z' },
+        { id: 'SIG-2', pair: 'EURUSD', dir: 'SELL', entry: '1.0850', sl: '1.0880', tp1: '1.0800', tp2: '1.0760', status: 'RUNNING', pips: 0, note: 'PRO', createdat: '2026-12-27T08:30:00.000Z' },
+        { id: 'SIG-3', pair: 'GBPUSD', dir: 'BUY', entry: '1.2620', sl: '1.2580', tp1: '1.2690', tp2: '1.2750', status: 'SL', pips: -40, note: 'ALL', createdat: '2026-12-20T14:10:00.000Z' }
+      ],
+      registrations: [
+        { id: 'USR-1', username: 'budi', password: '123', name: 'Budi Santoso', wa: '628123456789', email: 'budi@mail.com', tier: 'free', status: 'AKTIF' },
+        { id: 'USR-2', username: 'siti', password: '123', name: 'Siti Rahma', wa: '628987654321', email: 'siti@mail.com', tier: 'vip', status: 'MENUNGGU KONFIRMASI' }
+      ],
+      paymentMethods: [
+        { id: 'PAY-1', provider: 'BCA', number: '1234567890', holder: 'FXGOLD OFFICIAL' },
+        { id: 'PAY-2', provider: 'USDT (TRC20)', number: 'TExampleAddress123456', holder: 'FXGOLD CRYPTO' }
+      ],
+      brokers: [
+        { id: 'BRK-1', name: 'Exness', rebate: 'Rebate 85%', link: 'https://example.com' }
+      ],
+      luckyWinners: [
+        { id: 'WIN-1', winnerName: 'Budi S.', regKey: 'FXG-88K2L1', title: 'Grand Prize Saldo $100' }
+      ],
+      config: [
+        { key: 'app_name', value: 'FXGOLD SIGNAL PRO' },
+        { key: 'owner_user', value: 'admin' },
+        { key: 'owner_pass', value: '8888' },
+        { key: 'owner_pin', value: '1234' },
+        { key: 'news_default', value: 'true' }
+      ]
+    };
+
+    function showLoading(show) {
+      const el = document.getElementById('loading-overlay');
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById('sidebar');
+      if (sb) sb.classList.toggle('-translate-x-full');
+    }
+
+    function parsePriceNum(v) {
+      const cleaned = String(v ?? '').trim().replace(',', '.').replace(/[^\d.-]/g, '');
+      return parseFloat(cleaned);
+    }
+
+    function calcPipsByStatus(sig, status) {
+      const pair = String(sig.pair || '').toUpperCase();
+      const mult = pair.includes('XAU') ? 10 : (pair.includes('JPY') ? 100 : (pair.includes('XAG') ? 100 : 10000));
+      let entry = parsePriceNum(sig.entry);
+      let tp1 = parsePriceNum(sig.tp1);
+      let tp2 = parsePriceNum(sig.tp2);
+      let sl = parsePriceNum(sig.sl);
+      if (isNaN(entry)) return 0;
+
+      if (!pair.includes('XAU') && !pair.includes('JPY') && !pair.includes('BTC') && !pair.includes('ETH') && entry > 100) {
+        const div = Math.pow(10, Math.floor(Math.log10(entry)));
+        entry = entry / div;
+        if (!isNaN(tp1) && tp1 > 100) tp1 = tp1 / div;
+        if (!isNaN(tp2) && tp2 > 100) tp2 = tp2 / div;
+        if (!isNaN(sl) && sl > 100) sl = sl / div;
+      }
+
+      const isBuy = String(sig.dir || 'BUY').toUpperCase() === 'BUY';
+      if (status === 'TP1' && !isNaN(tp1)) return Math.round((isBuy ? (tp1 - entry) : (entry - tp1)) * mult);
+      if (status === 'TP2' && !isNaN(tp2)) return Math.round((isBuy ? (tp2 - entry) : (entry - tp2)) * mult);
+      if (status === 'SL' && !isNaN(sl)) return -Math.abs(Math.round((sl - entry) * mult));
+      return Number(sig.pips) || 0;
+    }
+
+    function applyServerData(res) {
+      state.signals = res.signals || [];
+      state.registrations = res.registrations || [];
+      state.paymentMethods = res.paymentMethods || [];
+      state.brokers = res.brokers || [];
+      state.luckyWinners = res.luckyWinners || [];
+      const cfgObj = {};
+      (res.config || []).forEach(r => { if (r.key) cfgObj[r.key] = r.value; });
+      state.config = cfgObj;
+      try { if (cfgObj.packages) state.packages = JSON.parse(cfgObj.packages); } catch (e) {}
+      try { if (cfgObj.portfolios) state.portfolios = JSON.parse(cfgObj.portfolios); } catch (e) {}
+      try { if (cfgObj.menu_visibility) state.menuVis = JSON.parse(cfgObj.menu_visibility); } catch (e) {}
+      renderAll();
+    }
+
+    function loadData() {
+      showLoading(true);
+      if (typeof google !== 'undefined') {
+        document.getElementById('env-badge').textContent = 'Live Google Apps Script';
+        google.script.run.withSuccessHandler(res => {
+          applyServerData(res);
+          showLoading(false);
+        }).withFailureHandler(err => {
+          showToast('Gagal memuat data: ' + err.message);
+          showLoading(false);
+        }).getAllData();
+      } else if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+        callGAS('getAllData').then(res => {
+          applyServerData(res);
+          showLoading(false);
+        }).catch(() => {
+          applyServerData(DUMMY_DATA);
+          showLoading(false);
+        });
+      } else {
+        setTimeout(() => { applyServerData(DUMMY_DATA); showLoading(false); }, 300);
+      }
+    }
+
+    function saveConfigToBackend(obj) {
+      Object.assign(state.config, obj);
+      if (typeof google !== 'undefined') {
+        google.script.run.saveConfigBatch(obj);
+      } else if (GAS_API_URL) {
+        callGAS('saveConfigBatch', obj).catch(err => showToast('Gagal simpan config: ' + err.message));
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('brand-app-name').textContent = state.config.app_name || 'FXGOLD SIGNAL PRO';
+      const logoWrap = document.getElementById('brand-logo-wrap');
+      if (state.config.logo_url) {
+        logoWrap.innerHTML = `<img src="${state.config.logo_url}" class="w-full h-full object-cover ${state.config.logo_anim || ''}" alt="Logo" />`;
+      } else {
+        logoWrap.innerHTML = `<span class="${state.config.logo_anim || ''}">FX</span>`;
+      }
+
+      const isLoggedIn = state.isOwner || !!state.user;
+      document.getElementById('btn-auth').classList.toggle('hidden', isLoggedIn);
+      document.getElementById('btn-logout').classList.toggle('hidden', !isLoggedIn);
+      document.getElementById('user-badge').textContent = state.isOwner ? 'OWNER' : (state.user ? `${state.user.name} (${String(state.user.tier || 'FREE').toUpperCase()})` : 'Tamu / Publik');
+      document.getElementById('nav-owner').classList.toggle('hidden', !state.isOwner);
+      document.getElementById('nav-owner').classList.toggle('flex', state.isOwner);
+
+      const roleKey = state.user ? 'member' : 'public';
+      Object.keys(MENU_LABELS).forEach(k => {
+        const btn = document.querySelector(`.nav-btn[data-tab="${k}"]`);
+        if (btn) {
+          const visible = state.isOwner || !!(state.menuVis[roleKey] && state.menuVis[roleKey][k]);
+          btn.classList.toggle('hidden', !visible);
+        }
+      });
+
+      renderDashboard();
+      renderSignals();
+      renderJournal();
+      renderPortfolios();
+      renderBrokers();
+      renderWinners();
+      renderPackages();
+      renderPayments();
+      renderOwnerPanel();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const total = state.signals.length;
+      const closed = state.signals.filter(s => ['TP1', 'TP2', 'SL'].includes(String(s.status || '').toUpperCase()));
+      const wins = closed.filter(s => String(s.status || '').toUpperCase().startsWith('TP')).length;
+      const winrate = closed.length ? Math.round((wins / closed.length) * 100) : 0;
+      const totalPips = state.signals.reduce((a, b) => a + (Number(b.pips) || 0), 0);
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setTxt('stat-total', total);
+      setTxt('stat-winrate', winrate + '%');
+      setTxt('stat-pips', (totalPips >= 0 ? '+' : '') + totalPips);
+      setTxt('stat-members', state.registrations.length);
+      renderPipsChart();
+    }
+
+    function formatSignalDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      const hari = d.toLocaleDateString('id-ID', { weekday: 'long' });
+      const tgl = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      return `${hari}, ${tgl} • ${jam} WIB`;
+    }
+
+    function renderSignals() {
+      const wrap = document.getElementById('signals-list');
+      const sub = document.getElementById('signals-subtitle');
+      if (!wrap) return;
+
+      const isPublic = !state.isOwner && !state.user;
+      const userTier = state.user ? String(state.user.tier || 'FREE').toUpperCase() : '';
+      let list = state.signals.slice();
+      const isDone = (st) => ['TP1', 'TP2', 'SL', 'INVALID'].includes(String(st || '').toUpperCase());
+
+      if (isPublic) {
+        list = list.filter(s => ['TP1', 'TP2', 'SL'].includes(String(s.status || '').toUpperCase()));
+        if (sub) sub.textContent = 'Mode Publik: menampilkan portofolio hasil sinyal yang sudah selesai (TP/SL).';
+      } else if (!state.isOwner) {
+        list = list.filter(s => !isDone(s.status)).filter(s => {
+          const note = String(s.note || 'ALL').toUpperCase();
+          if (note === 'ALL' || !note) return true;
+          return note.split(',').map(x => x.trim()).includes(userTier);
+        });
+        if (userTier === 'FREE') list = list.slice(0, 1);
+        if (sub) sub.textContent = `Akses paket ${userTier}${userTier === 'FREE' ? ' (dibatasi 1 sinyal terbaru)' : ''}. Sinyal selesai (TP/SL) otomatis masuk ke Rekap Jurnal.`;
+      } else {
+        list = list.filter(s => !isDone(s.status));
+        if (sub) sub.textContent = 'Mode Owner: menampilkan sinyal aktif/berjalan. Sinyal yang sudah TP/SL otomatis pindah ke tab Jurnal & Rekap.';
+      }
+
+      if (!list.length) {
+        wrap.innerHTML = `<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">Tidak ada sinyal aktif saat ini. Lihat hasil sebelumnya di tab Jurnal & Pips.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = list.map(s => {
+        const isBuy = String(s.dir || 'BUY').toUpperCase() === 'BUY';
+        const st = String(s.status || 'AKTIF').toUpperCase();
+        const pips = Number(s.pips) || 0;
+        const stColor = st.startsWith('TP') ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : (st === 'SL' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+          : 'bg-amber-500/20 text-amber-300 border-amber-500/40');
+        const ts = s.createdat || s.createdAt || '';
+        return `
+          <div class="glass rounded-2xl p-4 space-y-3 border border-slate-800/80">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${isBuy ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${s.dir}</span>
+                <h3 class="text-sm font-black text-white">${s.pair}</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg border text-[10px] font-black ${stColor}">${st}</span>
+            </div>
+            <p class="text-[10px] text-slate-400 flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3 text-amber-400"></i> ${formatSignalDate(ts)}</p>
+            <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+              <div><span class="text-slate-400">Entry:</span> <b class="text-white">${s.entry || '-'}</b></div>
+              <div><span class="text-slate-400">SL:</span> <b class="text-rose-400">${s.sl || '-'}</b></div>
+              <div><span class="text-slate-400">TP1:</span> <b class="text-emerald-400">${s.tp1 || '-'}</b></div>
+              <div><span class="text-slate-400">TP2:</span> <b class="text-emerald-400">${s.tp2 || '-'}</b></div>
+            </div>
+            ${state.isOwner ? `
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+              <select id="upd-status-${s.id}" onchange="onSignalStatusChange('${s.id}')" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] font-bold text-amber-300">
+                ${['PENDING','AKTIF','RUNNING','TP1','TP2','SL','INVALID'].map(opt => `<option value="${opt}" ${st === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+              </select>
+              <input id="upd-pips-${s.id}" type="number" value="${pips}" class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white" />
+              <button onclick="updateSignalStatusUI('${s.id}')" class="ml-auto px-3 py-1 rounded-lg gold-grad text-slate-950 text-[10px] font-black">Update</button>
+            </div>` : `
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/60">
+              <span class="text-slate-400">Hasil Pips</span>
+              <span class="font-black ${pips >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${pips >= 0 ? '+' : ''}${pips} Pips</span>
+            </div>`}
+          </div>`;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function getFilteredJournalSignals() {
+      const period = document.getElementById('recap-period')?.value || 'all';
+      const now = Date.now();
+      const maxAge = period === 'week' ? 7 * 24 * 60 * 60 * 1000 : (period === 'month' ? 30 * 24 * 60 * 60 * 1000 : 0);
+      return state.signals.filter(s => {
+        if (!maxAge) return true;
+        const ts = s.createdat || s.createdAt;
+        if (!ts) return true;
+        const t = new Date(ts).getTime();
+        return isNaN(t) ? true : (now - t <= maxAge);
+      });
+    }
+
+    function renderJournal() {
+      const tbody = document.getElementById('journal-tbody');
+      const sumEl = document.getElementById('journal-recap-summary');
+      if (!tbody) return;
+      const list = getFilteredJournalSignals();
+      const closed = list.filter(s => ['TP1', 'TP2', 'SL'].includes(String(s.status || '').toUpperCase()));
+      const wins = closed.filter(s => String(s.status).toUpperCase().startsWith('TP')).length;
+      const losses = closed.filter(s => String(s.status).toUpperCase() === 'SL').length;
+      const totalPips = list.reduce((a, b) => a + (Number(b.pips) || 0), 0);
+      const winrate = closed.length ? Math.round((wins / closed.length) * 100) : 0;
+
+      if (sumEl) {
+        sumEl.innerHTML = `
+          <div class="glass rounded-xl p-3"><span class="text-slate-400 text-[10px] font-bold">Total Sinyal</span><div class="text-lg font-black text-white">${list.length}</div></div>
+          <div class="glass rounded-xl p-3"><span class="text-slate-400 text-[10px] font-bold">Win / Loss</span><div class="text-lg font-black text-emerald-400">${wins} <span class="text-slate-500">/</span> <span class="text-rose-400">${losses}</span></div></div>
+          <div class="glass rounded-xl p-3"><span class="text-slate-400 text-[10px] font-bold">Win Rate</span><div class="text-lg font-black text-sky-400">${winrate}%</div></div>
+          <div class="glass rounded-xl p-3"><span class="text-slate-400 text-[10px] font-bold">Total Pips</span><div class="text-lg font-black ${totalPips >= 0 ? 'text-amber-400' : 'text-rose-400'}">${totalPips >= 0 ? '+' : ''}${totalPips}</div></div>
+        `;
+      }
+
+      tbody.innerHTML = list.map(s => {
+        const pips = Number(s.pips) || 0;
+        return `
+        <tr>
+          <td class="py-2 pr-3 text-[11px] text-slate-300 whitespace-nowrap">${formatSignalDate(s.createdat || s.createdAt)}</td>
+          <td class="py-2 pr-3 font-bold text-white">${s.pair}</td>
+          <td class="py-2 pr-3">${s.dir}</td>
+          <td class="py-2 pr-3">${s.entry}</td>
+          <td class="py-2 pr-3 text-rose-400">${s.sl}</td>
+          <td class="py-2 pr-3 text-emerald-400">${s.tp1}</td>
+          <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">${s.status}</span></td>
+          <td class="py-2 font-black ${pips >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${pips >= 0 ? '+' : ''}${pips}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="8" class="py-6 text-center text-slate-400">Belum ada data sinyal pada periode ini.</td></tr>`;
+    }
+
+    function exportJournalPDF() {
+      const period = document.getElementById('recap-period')?.value || 'all';
+      const periodLabel = period === 'week' ? 'Mingguan (7 Hari Terakhir)' : (period === 'month' ? 'Bulanan (30 Hari Terakhir)' : 'Semua Periode');
+      const list = getFilteredJournalSignals();
+      const closed = list.filter(s => ['TP1', 'TP2', 'SL'].includes(String(s.status || '').toUpperCase()));
+      const wins = closed.filter(s => String(s.status).toUpperCase().startsWith('TP')).length;
+      const losses = closed.filter(s => String(s.status).toUpperCase() === 'SL').length;
+      const totalPips = list.reduce((a, b) => a + (Number(b.pips) || 0), 0);
+      const winrate = closed.length ? Math.round((wins / closed.length) * 100) : 0;
+      const appName = state.config.app_name || 'FXGOLD SIGNAL PRO';
+
+      const rowsHtml = list.map(s => {
+        const pips = Number(s.pips) || 0;
+        return `<tr>
+          <td>${formatSignalDate(s.createdat || s.createdAt)}</td>
+          <td><b>${s.pair}</b></td>
+          <td>${s.dir}</td>
+          <td>${s.entry || '-'}</td>
+          <td>${s.sl || '-'}</td>
+          <td>${s.tp1 || '-'}</td>
+          <td>${s.status}</td>
+          <td style="font-weight:bold;color:${pips >= 0 ? '#059669' : '#e11d48'}">${pips >= 0 ? '+' : ''}${pips}</td>
+        </tr>`;
+      }).join('');
+
+      const win = window.open('', '_blank', 'width=960,height=700');
+      if (!win) { showToast('Popup diblokir browser. Izinkan popup untuk export PDF.'); return; }
+      win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Rekap ${periodLabel} - ${appName}</title>
+        <style>
+          body{font-family:Arial,sans-serif;color:#0f172a;padding:24px;}
+          h1{margin:0 0 4px;font-size:20px;color:#b45309;}
+          .meta{font-size:12px;color:#475569;margin-bottom:16px;}
+          .summary{display:flex;gap:12px;margin-bottom:16px;}
+          .card{flex:1;border:1px solid #e2e8f0;border-radius:8px;padding:10px;background:#f8fafc;}
+          .card small{font-size:10px;color:#64748b;display:block;}
+          .card b{font-size:16px;}
+          table{width:100%;border-collapse:collapse;font-size:11px;}
+          th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}
+          th{background:#0f172a;color:#f8fafc;}
+          @media print{button{display:none;}}
+        </style></head><body>
+        <h1>${appName} — Rekap Jurnal Sinyal</h1>
+        <div class="meta">Periode: <b>${periodLabel}</b> | Dicetak: ${formatSignalDate(new Date().toISOString())}</div>
+        <div class="summary">
+          <div class="card"><small>Total Sinyal</small><b>${list.length}</b></div>
+          <div class="card"><small>Win / Loss</small><b>${wins} / ${losses}</b></div>
+          <div class="card"><small>Win Rate</small><b>${winrate}%</b></div>
+          <div class="card"><small>Total Pips</small><b>${totalPips >= 0 ? '+' : ''}${totalPips}</b></div>
+        </div>
+        <table>
+          <thead><tr><th>Hari, Tanggal & Jam</th><th>Pair</th><th>Arah</th><th>Entry</th><th>SL</th><th>TP1</th><th>Status</th><th>Pips</th></tr></thead>
+          <tbody>${rowsHtml || '<tr><td colspan="8" style="text-align:center;">Tidak ada data.</td></tr>'}</tbody>
+        </table>
+        <script>window.onload=function(){window.print();};<\/script>
+      </body></html>`);
+      win.document.close();
+    }
+
+    function onSignalStatusChange(id) {
+      const sig = state.signals.find(x => String(x.id) === String(id));
+      const status = document.getElementById('upd-status-' + id)?.value;
+      const pipsEl = document.getElementById('upd-pips-' + id);
+      if (sig && status && pipsEl) {
+        pipsEl.value = calcPipsByStatus(sig, status);
+      }
+    }
+
+    function updateSignalStatusUI(id) {
+      const sig = state.signals.find(x => String(x.id) === String(id));
+      const status = document.getElementById('upd-status-' + id)?.value || 'AKTIF';
+      const pipsEl = document.getElementById('upd-pips-' + id);
+      let pips = Number(pipsEl?.value) || 0;
+      if (pips === 0 && sig && ['TP1', 'TP2', 'SL'].includes(status)) {
+        pips = calcPipsByStatus(sig, status);
+        if (pipsEl) pipsEl.value = pips;
+      }
+      requestPin(() => {
+        showLoading(true);
+        callGAS('updateSignalStatus', { id, status, pips }).then(res => {
+          applyServerData(res);
+          showLoading(false);
+          showToast(`Status sinyal diupdate ke ${status} (${pips >= 0 ? '+' : ''}${pips} pips)!`);
+        }).catch(err => {
+          showLoading(false);
+          showToast('Error: ' + err.message);
+        });
+      });
+    }
+
+    function renderPipsChart() {
+      const ctx = document.getElementById('pipsChartDashboard');
+      if (!ctx) return;
+      const gCtx = ctx.getContext('2d');
+      let acc = 0;
+      const labels = [];
+      const accData = [];
+      const barData = [];
+      const barColors = [];
+      state.signals.slice().reverse().forEach((s, idx) => {
+        const p = Number(s.pips) || 0;
+        acc += p;
+        labels.push(`${s.pair || ('#' + (idx + 1))}`);
+        accData.push(acc);
+        barData.push(p);
+        barColors.push(p >= 0 ? 'rgba(16, 185, 129, 0.45)' : 'rgba(244, 63, 94, 0.5)');
+      });
+
+      const grad = gCtx.createLinearGradient(0, 0, 0, 260);
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+      if (state.chartInst) state.chartInst.destroy();
+      state.chartInst = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'line',
+              label: 'Akumulasi Pips',
+              data: accData,
+              borderColor: '#fbbf24',
+              borderWidth: 2.5,
+              backgroundColor: grad,
+              fill: true,
+              tension: 0.38,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#fbbf24',
+              pointBorderColor: '#020617',
+              pointBorderWidth: 2,
+              yAxisID: 'y'
+            },
+            {
+              type: 'bar',
+              label: 'Pips per Sinyal',
+              data: barData,
+              backgroundColor: barColors,
+              borderRadius: 6,
+              maxBarThickness: 28,
+              yAxisID: 'y'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: true, labels: { color: '#cbd5e1', font: { size: 11, weight: 'bold' }, boxWidth: 12, usePointStyle: true } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              titleColor: '#fbbf24',
+              bodyColor: '#f8fafc',
+              borderColor: 'rgba(245, 158, 11, 0.4)',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: { label: (c) => ` ${c.dataset.label}: ${c.parsed.y >= 0 ? '+' : ''}${c.parsed.y} Pips` }
+            }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(51, 65, 85, 0.25)' }, ticks: { color: '#94a3b8', font: { size: 10, weight: 'bold' } } },
+            y: { grid: { color: 'rgba(51, 65, 85, 0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => (v >= 0 ? '+' : '') + v } }
+          }
+        }
+      });
+    }
+
+    function renderBrokers() {
+      const el = document.getElementById('brokers-list');
+      if (!el) return;
+      el.innerHTML = state.brokers.map(b => `
+        <div class="glass rounded-2xl p-4 flex flex-col gap-2">
+          <h3 class="text-sm font-black text-white">${b.name}</h3>
+          <p class="text-xs text-amber-400 font-bold">${b.rebate || 'Rebate Tersedia'}</p>
+          <a href="${b.link || '#'}" target="_blank" class="mt-2 inline-block text-center py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Daftar Broker</a>
+        </div>`).join('') || '<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">Belum ada broker.</div>';
+    }
+
+    function renderWinners() {
+      const el = document.getElementById('winners-list');
+      if (!el) return;
+      if (!state.luckyWinners.length) {
+        el.innerHTML = '<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">Belum ada pemenang Lucky Draw.</div>';
+        return;
+      }
+      el.innerHTML = state.luckyWinners.map(w => `
+        <div class="glass rounded-2xl p-4 space-y-3 border border-amber-500/30">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-black text-amber-400 uppercase tracking-wider">${w.title || 'Pemenang Lucky Draw'}</p>
+              <h3 class="text-base font-black text-white mt-0.5">${w.winnerName || w.winnername || '-'}</h3>
+              <p class="text-[11px] text-slate-400">Kode: <b class="text-slate-200">${w.regKey || w.regkey || '-'}</b></p>
+            </div>
+            ${state.isOwner ? `<button onclick="deleteWinnerUI('${w.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">Hapus</button>` : ''}
+          </div>
+          ${(w.videoUrl || w.videourl) ? `
+            <video src="${w.videoUrl || w.videourl}" controls class="w-full rounded-xl border border-slate-800 bg-slate-950"></video>
+            <a href="${w.videoUrl || w.videourl}" download="lucky-${w.regKey || w.regkey || w.id}.webm" class="block text-center py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold">Download Video</a>
+          ` : ''}
+        </div>`).join('');
+    }
+
+    function deleteWinnerUI(id) {
+      requestPin(() => {
+        showLoading(true);
+        callGAS('deleteLuckyWinner', { id }).then(res => {
+          applyServerData(res);
+          showLoading(false);
+          showToast('Pemenang & video berhasil dihapus!');
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+      });
+    }
+
+    function renderPortfolios() {
+      const el = document.getElementById('portfolio-list');
+      if (!el) return;
+      const activeList = (state.portfolios || []).filter(p => p.active !== false);
+      if (!activeList.length) {
+        el.innerHTML = `<div class="glass rounded-2xl p-6 text-center text-xs text-slate-400 col-span-full">Belum ada portofolio MQL5 yang aktif saat ini.</div>`;
+        return;
+      }
+      el.innerHTML = activeList.map(p => `
+        <div class="glass rounded-2xl p-4 space-y-3 border border-slate-800/80 overflow-hidden">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-black text-white flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i> ${p.title || 'Portofolio MQL5'}</h3>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black">LIVE</span>
+          </div>
+          <div class="w-full overflow-x-auto rounded-xl bg-slate-950/60 border border-slate-800/60 p-2">${p.code || ''}</div>
+        </div>`).join('');
+    }
+
+    function addPortfolioUI() {
+      const title = document.getElementById('porto-title')?.value.trim();
+      const code = document.getElementById('porto-code')?.value.trim();
+      if (!title || !code) { showToast('Judul dan kode widget HTML MQL5 wajib diisi!'); return; }
+      state.portfolios.unshift({ id: 'PRT-' + Date.now(), title, code, active: true });
+      saveConfigToBackend({ portfolios: JSON.stringify(state.portfolios) });
+      document.getElementById('porto-title').value = '';
+      document.getElementById('porto-code').value = '';
+      renderAll();
+      showToast('Portofolio MQL5 berhasil ditambahkan!');
+    }
+
+    function togglePortfolioUI(id) {
+      const item = state.portfolios.find(p => String(p.id) === String(id));
+      if (!item) return;
+      item.active = item.active === false ? true : false;
+      saveConfigToBackend({ portfolios: JSON.stringify(state.portfolios) });
+      renderAll();
+      showToast(`Portofolio "${item.title}" diubah ke ${item.active ? 'ON' : 'OFF'}.`);
+    }
+
+    function deletePortfolioUI(id) {
+      requestPin(() => {
+        state.portfolios = state.portfolios.filter(p => String(p.id) !== String(id));
+        saveConfigToBackend({ portfolios: JSON.stringify(state.portfolios) });
+        renderAll();
+        showToast('Portofolio MQL5 berhasil dihapus!');
+      });
+    }
+
+    function saveBrandingUI() {
+      const appName = document.getElementById('cfg-app-name').value.trim() || 'FXGOLD SIGNAL PRO';
+      const logoUrl = document.getElementById('cfg-logo-url').value.trim();
+      const logoAnim = document.getElementById('cfg-logo-anim').value;
+      const file = document.getElementById('cfg-logo-file')?.files?.[0];
+      const apply = (finalUrl) => {
+        saveConfigToBackend({ app_name: appName, logo_url: finalUrl, logo_anim: logoAnim });
+        renderAll();
+        showToast('Branding & Logo berhasil disimpan!');
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => apply(reader.result);
+        reader.readAsDataURL(file);
+      } else {
+        apply(logoUrl);
+      }
+    }
+
+    function saveNewsConfigUI() {
+      saveConfigToBackend({
+        news_default: document.getElementById('cfg-news-default').checked ? 'true' : 'false',
+        news_custom_code: document.getElementById('cfg-news-custom').value
+      });
+      renderNews();
+      showToast('Pengaturan Jadwal News berhasil disimpan!');
+    }
+
+    function saveApiSecurityUI() {
+      saveConfigToBackend({
+        tg_token: document.getElementById('cfg-tg-token').value.trim(),
+        tg_chat_id: document.getElementById('cfg-tg-chatid').value.trim(),
+        wa_phone: document.getElementById('cfg-wa-phone').value.trim(),
+        wa_apikey: document.getElementById('cfg-wa-apikey').value.trim(),
+        gemini_api_key: document.getElementById('cfg-gemini-key').value.trim(),
+        owner_user: document.getElementById('cfg-owner-user').value.trim() || 'admin',
+        owner_pass: document.getElementById('cfg-owner-pass').value.trim() || '8888',
+        owner_pin: document.getElementById('cfg-owner-pin').value.trim() || '1234'
+      });
+      showToast('Integrasi API & Keamanan Owner berhasil disimpan!');
+    }
+
+    function testTelegramUI() {
+      showLoading(true);
+      callGAS('checkHighImpactNewsAlert').then(res => {
+        showLoading(false);
+        showToast((res && res.message) || 'Tes Telegram selesai.');
+      }).catch(err => {
+        showLoading(false);
+        showToast('Gagal tes Telegram: ' + err.message);
+      });
+    }
+
+    function requestPin(cb) {
+      state.pinCallback = cb;
+      document.getElementById('pin-input').value = '';
+      openModal('pin-modal');
+    }
+
+    function confirmPinAction() {
+      const input = document.getElementById('pin-input').value.trim();
+      const realPin = String(state.config.owner_pin || '1234');
+      if (input !== realPin) { showToast('PIN Owner salah!'); return; }
+      closeModal('pin-modal');
+      if (typeof state.pinCallback === 'function') state.pinCallback();
+      state.pinCallback = null;
+    }
+
+    function approveMemberUI(id) {
+      showLoading(true);
+      callGAS('activateMember', { userId: id, tier: 'vip', days: 30 }).then(res => {
+        applyServerData(res);
+        showLoading(false);
+        showToast('Member diaktifkan!');
+      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+    }
+
+    function submitActivation() {
+      const tier = document.getElementById('act-tier')?.value || 'vip';
+      const note = document.getElementById('act-note')?.value.trim() || '';
+      const file = document.getElementById('act-file')?.files?.[0];
+      if (!file) { showToast('Pilih foto bukti transfer terlebih dahulu!'); return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const base64 = dataUrl.split(',')[1] || '';
+        const payload = {
+          id: 'ACT-' + Date.now(),
+          userId: state.user ? state.user.id : '',
+          username: state.user ? state.user.username : 'guest',
+          name: state.user ? state.user.name : (note || 'Member'),
+          tier, note, proofBase64: base64, proofMime: file.type || 'image/png'
+        };
+        showLoading(true);
+        callGAS('submitActivationProof', payload).then(res => {
+          applyServerData(res);
+          showLoading(false);
+          showToast('Bukti pembayaran & lampiran berhasil dikirim ke Owner!');
+        }).catch(err => {
+          showLoading(false);
+          showToast('Gagal mengirim bukti: ' + err.message);
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function publishAiSignal(it) {
+      if (!it) return;
+      const { toTg, toWa, selectedPkgs, targetStr, channels } = getPublishTargetConfig();
+      if (!channels) { showToast('Pilih minimal 1 tujuan publish!'); return; }
+      showToast(`Konfirmasi PIN untuk publish ${it.dir} ${it.pair} ke: ${channels}`);
+      requestPin(() => {
+        const s = {
+          id: 'SIG-' + Date.now(), pair: it.pair, dir: it.dir,
+          entry: it.entry, sl: it.sl, tp1: it.tp1, tp2: it.tp2,
+          status: 'AKTIF', pips: 0, note: targetStr,
+          channels: { web: selectedPkgs.length > 0, tg: toTg, wa: toWa }
+        };
+        showLoading(true);
+        callGAS('saveSignal', s).then(res => {
+          applyServerData(res);
+          showLoading(false);
+          showToast(`Sinyal AI dipublish ke ${channels}!`);
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+      });
+    }
+
+    function publishAllAiSignals() {
+      if (!lastAiScannedSignals.length) return;
+      const { toTg, toWa, selectedPkgs, targetStr, channels } = getPublishTargetConfig();
+      if (!channels) { showToast('Pilih minimal 1 tujuan publish!'); return; }
+      showToast(`Konfirmasi PIN untuk publish semua (${lastAiScannedSignals.length} sinyal) ke: ${channels}`);
+      requestPin(async () => {
+        showLoading(true);
+        try {
+          let lastRes = null;
+          for (let idx = 0; idx < lastAiScannedSignals.length; idx++) {
+            const it = lastAiScannedSignals[idx];
+            lastRes = await callGAS('saveSignal', {
+              id: 'SIG-' + (Date.now() + idx), pair: it.pair, dir: it.dir,
+              entry: it.entry, sl: it.sl, tp1: it.tp1, tp2: it.tp2,
+              status: 'AKTIF', pips: 0, note: targetStr,
+              channels: { web: selectedPkgs.length > 0, tg: toTg, wa: toWa }
+            });
+          }
+          if (lastRes) applyServerData(lastRes);
+          showToast(`Semua ${lastAiScannedSignals.length} sinyal berhasil dipublish ke ${channels}!`);
+        } catch (err) {
+          showToast('Error: ' + err.message);
+        } finally {
+          showLoading(false);
+        }
+      });
+    }
+
+    // ===== LUCKY DRAW SPINNER & RECORDER =====
+    let luckyAngle = 0;
+    let lastLuckyWinner = null;
+    let lastLuckyVideoUrl = '';
+
+    function maskText(txt) {
+      const s = String(txt || '');
+      if (s.length <= 4) return '****';
+      return s.slice(0, 2) + '***' + s.slice(-2);
+    }
+
+    function drawLuckyWheel(angle, winnerOverlay) {
+      const canvas = document.getElementById('lucky-wheel-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 10;
+      const items = state.registrations.length ? state.registrations : [{ name: 'Budi' }, { name: 'Siti' }, { name: 'Andi' }, { name: 'Rina' }];
+      const colors = ['#f59e0b', '#0f172a', '#d97706', '#1e293b', '#b45309', '#334155'];
+      const slice = (Math.PI * 2) / items.length;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      items.forEach((it, i) => {
+        const start = angle + i * slice;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, start, start + slice);
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + slice / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.fillText(String(it.name || 'Member').slice(0, 14), r - 18, 6);
+        ctx.restore();
+      });
+      if (winnerOverlay) {
+        ctx.fillStyle = 'rgba(2,6,23,0.86)';
+        ctx.fillRect(30, cy - 75, canvas.width - 60, 150);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(30, cy - 75, canvas.width - 60, 150);
+        ctx.fillStyle = '#fbbf24';
+        ctx.textAlign = 'center';
+        ctx.font = '900 18px Inter, sans-serif';
+        ctx.fillText('🎉 PEMENANG LUCKY DRAW 🎉', cx, cy - 30);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 24px Inter, sans-serif';
+        ctx.fillText(winnerOverlay.name || '-', cx, cy + 10);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText(`${maskText(winnerOverlay.email)} | ${maskText(winnerOverlay.wa)}`, cx, cy + 44);
+      }
+    }
+
+    function spinLuckyWheel(record) {
+      const secretBox = document.getElementById('lucky-secret-controls');
+      const recStatus = document.getElementById('lucky-rec-status');
+      const items = state.registrations.length ? state.registrations : [{ id: 'USR-1', name: 'Budi Santoso', email: 'budi@mail.com', wa: '628123456789', regKey: 'FXG-88K2L1' }];
+      const chosenId = document.getElementById('lucky-winner-select')?.value;
+      const winner = (chosenId && items.find(m => String(m.id) === String(chosenId))) || items[Math.floor(Math.random() * items.length)];
+      if (secretBox) secretBox.classList.add('hidden');
+      let recorder = null, chunks = [];
+      const canvas = document.getElementById('lucky-wheel-canvas');
+      if (record && canvas && canvas.captureStream && typeof MediaRecorder !== 'undefined') {
+        try {
+          recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' });
+          recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+          recorder.onstop = () => {
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            lastLuckyVideoUrl = URL.createObjectURL(blob);
+            const dl = document.getElementById('lucky-download-link');
+            if (dl) { dl.href = lastLuckyVideoUrl; dl.download = `lucky-${winner.regKey || Date.now()}.webm`; dl.classList.remove('hidden'); }
+          };
+          recorder.start();
+          if (recStatus) { recStatus.textContent = '● Sedang merekam video putaran...'; recStatus.classList.remove('hidden'); }
+        } catch (e) {}
+      }
+      const start = performance.now(), dur = 3600, base = luckyAngle, extra = Math.PI * 10 + Math.random() * Math.PI * 2;
+      const tick = (now) => {
+        const p = Math.min((now - start) / dur, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        luckyAngle = base + extra * ease;
+        drawLuckyWheel(luckyAngle, null);
+        if (p < 1) requestAnimationFrame(tick);
+        else {
+          lastLuckyWinner = winner;
+          drawLuckyWheel(luckyAngle, winner);
+          document.getElementById('lucky-win-name').textContent = winner.name || '-';
+          document.getElementById('lucky-win-meta').textContent = `${maskText(winner.email)} • ${maskText(winner.wa)}`;
+          document.getElementById('lucky-result-box').classList.remove('hidden');
+          if (secretBox) secretBox.classList.remove('hidden');
+          setTimeout(() => {
+            if (recorder && recorder.state === 'recording') recorder.stop();
+            if (recStatus) recStatus.classList.add('hidden');
+          }, 1200);
+        }
+      };
+      requestAnimationFrame(tick);
+    }
+
+    function publishLuckyWinnerUI() {
+      if (!lastLuckyWinner) return;
+      const w = {
+        id: 'WIN-' + Date.now(),
+        winnerName: lastLuckyWinner.name || '-',
+        regKey: lastLuckyWinner.regKey || ('FXG-' + String(Date.now()).slice(-6)),
+        title: document.getElementById('lucky-prize-title')?.value || 'Pemenang Lucky Draw',
+        videoUrl: lastLuckyVideoUrl || ''
+      };
+      showLoading(true);
+      callGAS('saveLuckyWinner', w).then(res => {
+        applyServerData(res);
+        showLoading(false);
+        showToast('Pemenang & video dipublish!');
+      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+    }
+
+    // ===== CORE NAVIGATION, AUTH & RENDER HELPERS =====
+    let lastAiScannedSignals = [];
+
+    function switchTab(tab) {
+      state.currentTab = tab;
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tab);
+      if (target) target.classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === tab;
+        btn.classList.toggle('bg-slate-900', active);
+        btn.classList.toggle('text-amber-400', active);
+      });
+      if (tab === 'chart') renderChart();
+      if (tab === 'news') renderNews();
+      if (tab === 'owner') drawLuckyWheel(luckyAngle, lastLuckyWinner);
+      const sb = document.getElementById('sidebar');
+      if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
+    }
+
+    function openLoginModal() { setAuthMode('login'); openModal('login-modal'); }
+
+    function setAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('auth-modal-title').textContent = isLogin ? 'Login Akun' : 'Daftar Member Baru';
+      document.getElementById('auth-login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('auth-register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('tab-auth-login').className = isLogin ? 'flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black' : 'flex-1 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold';
+      document.getElementById('tab-auth-register').className = !isLogin ? 'flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black' : 'flex-1 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold';
+    }
+
+    function submitLogin() {
+      const u = document.getElementById('login-user').value.trim();
+      const p = document.getElementById('login-pass').value.trim();
+      const ownerU = String(state.config.owner_user || 'admin');
+      const ownerP = String(state.config.owner_pass || '8888');
+      if (u === ownerU && p === ownerP) {
+        state.isOwner = true; state.user = null; closeModal('login-modal'); renderAll(); switchTab('owner'); showToast('Login sebagai Owner berhasil!'); return;
+      }
+      const found = state.registrations.find(m => String(m.username) === u && String(m.password) === p);
+      if (found) {
+        state.isOwner = false; state.user = found; closeModal('login-modal'); renderAll(); switchTab('signals'); showToast(`Selamat datang, ${found.name}!`);
+      } else {
+        showToast('Username atau password salah!');
+      }
+    }
+
+    function submitRegister() {
+      const m = {
+        id: 'USR-' + Date.now(),
+        name: document.getElementById('reg-name').value.trim(),
+        username: document.getElementById('reg-user').value.trim(),
+        password: document.getElementById('reg-pass').value.trim(),
+        wa: document.getElementById('reg-wa').value.trim(),
+        email: document.getElementById('reg-email').value.trim(),
+        tier: 'free', status: 'AKTIF'
+      };
+      if (!m.name || !m.username || !m.password) { showToast('Nama, username & password wajib diisi!'); return; }
+      showLoading(true);
+      callGAS('registerMember', m).then(res => {
+        applyServerData(res); showLoading(false); closeModal('login-modal'); showToast('Pendaftaran berhasil! Silakan login.');
+      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+    }
+
+    function logout() { state.isOwner = false; state.user = null; renderAll(); switchTab('dashboard'); showToast('Anda telah logout.'); }
+
+    function getProviderBadge(provider) {
+      const p = String(provider || '').toUpperCase();
+      if (p.includes('BCA')) return '<span class="px-2 py-1 rounded-lg bg-blue-600/20 text-blue-300 text-[10px] font-black">BCA</span>';
+      if (p.includes('MANDIRI')) return '<span class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[10px] font-black">MANDIRI</span>';
+      if (p.includes('BRI')) return '<span class="px-2 py-1 rounded-lg bg-sky-600/20 text-sky-300 text-[10px] font-black">BRI</span>';
+      if (p.includes('BNI')) return '<span class="px-2 py-1 rounded-lg bg-orange-500/20 text-orange-300 text-[10px] font-black">BNI</span>';
+      if (p.includes('USDT')) return '<span class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black">USDT</span>';
+      return `<span class="px-2 py-1 rounded-lg bg-slate-800 text-slate-200 text-[10px] font-black">${provider || 'PAY'}</span>`;
+    }
+
+    function renderPackages() {
+      const el = document.getElementById('packages-list');
+      const actSel = document.getElementById('act-tier');
+      const cardGrads = [
+        'from-slate-800 via-slate-900 to-slate-950 border-slate-700',
+        'from-sky-900 via-slate-900 to-slate-950 border-sky-500/40',
+        'from-amber-700/80 via-amber-900/80 to-slate-950 border-amber-400/60',
+        'from-yellow-600/80 via-amber-800/80 to-slate-950 border-yellow-300/70'
+      ];
+      if (el) {
+        el.innerHTML = state.packages.map((pkg, i) => `
+          <div class="visa-card rounded-2xl p-5 bg-gradient-to-br ${cardGrads[i % cardGrads.length]} border flex flex-col justify-between gap-4 shadow-xl">
+            <div class="flex items-start justify-between">
+              <div>
+                <p class="text-[10px] font-bold tracking-widest text-amber-300/80 uppercase">FXGOLD MEMBER</p>
+                <h3 class="text-xl font-black text-white mt-0.5">${pkg.name}</h3>
+              </div>
+              <span class="text-xs font-black italic tracking-widest text-white/90">VISA</span>
+            </div>
+            <div>
+              <div class="text-2xl font-black text-amber-300">${pkg.price}</div>
+              <div class="text-[11px] text-slate-300">${pkg.duration}</div>
+            </div>
+            <ul class="space-y-1 text-[11px] text-slate-200">
+              ${(pkg.features || []).map(f => `<li class="flex items-center gap-1.5"><span class="text-amber-400">✓</span> ${f}</li>`).join('')}
+            </ul>
+            <button onclick="switchTab('activation')" class="w-full py-2 rounded-xl gold-grad text-slate-950 text-xs font-black">Pilih ${pkg.name}</button>
+          </div>`).join('');
+      }
+      if (actSel) actSel.innerHTML = state.packages.map(pkg => `<option value="${pkg.id}">${pkg.name} — ${pkg.price}</option>`).join('');
+    }
+
+    function renderPayments() {
+      const el = document.getElementById('payment-methods-list');
+      if (!el) return;
+      el.innerHTML = state.paymentMethods.map(p => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+          <div class="flex items-center gap-3">${getProviderBadge(p.provider)}<div><p class="text-xs font-black text-white">${p.number}</p><p class="text-[10px] text-slate-400">a/n ${p.holder}</p></div></div>
+        </div>`).join('') || '<p class="text-xs text-slate-400">Belum ada rekening pembayaran.</p>';
+    }
+
+    function renderChart() {
+      const wrap = document.getElementById('tv-chart-container');
+      const sym = document.getElementById('chart-symbol')?.value || 'OANDA:XAUUSD';
+      if (!wrap) return;
+      wrap.innerHTML = `<iframe src="https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(sym)}&interval=60&theme=dark&style=1&locale=id" class="w-full h-full border-0"></iframe>`;
+    }
+
+    function renderNews() {
+      const defWrap = document.getElementById('news-default-wrap');
+      const custWrap = document.getElementById('news-custom-wrap');
+      const showDef = String(state.config.news_default ?? 'true') !== 'false';
+      if (defWrap) {
+        defWrap.classList.toggle('hidden', !showDef);
+        if (showDef) defWrap.innerHTML = `<iframe src="https://s.tradingview.com/embed-widget/events/?locale=id#%7B%22colorTheme%22%3A%22dark%22%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%7D" class="w-full h-full border-0"></iframe>`;
+      }
+      if (custWrap) {
+        const code = state.config.news_custom_code || '';
+        custWrap.classList.toggle('hidden', !code.trim());
+        custWrap.innerHTML = code;
+      }
+    }
+
+    function getPublishTargetConfig() {
+      const toTg = document.getElementById('pub-ch-tg')?.checked ?? true;
+      const toWa = document.getElementById('pub-ch-wa')?.checked ?? true;
+      const selectedPkgs = Array.from(document.querySelectorAll('.pub-pkg-cb:checked')).map(cb => cb.value);
+      const targetStr = selectedPkgs.length === state.packages.length ? 'ALL' : (selectedPkgs.join(',') || 'NONE');
+      const channels = [selectedPkgs.length ? `Member(${targetStr})` : '', toTg ? 'Telegram' : '', toWa ? 'WhatsApp' : ''].filter(Boolean).join(', ');
+      return { toTg, toWa, selectedPkgs, targetStr, channels };
+    }
+
+    function renderOwnerPanel() {
+      const pkgChecks = document.getElementById('pub-pkg-checks');
+      if (pkgChecks) {
+        pkgChecks.innerHTML = state.packages.map(pkg => `
+          <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 cursor-pointer">
+            <input type="checkbox" class="pub-pkg-cb accent-amber-500" value="${String(pkg.name).toUpperCase()}" checked /> ${pkg.name}
+          </label>`).join('');
+      }
+      const ownerPkgs = document.getElementById('owner-packages-list');
+      if (ownerPkgs) {
+        ownerPkgs.innerHTML = state.packages.map((pkg, i) => `
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+            <input id="pkg-name-${i}" value="${pkg.name}" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 font-bold" />
+            <input id="pkg-price-${i}" value="${pkg.price}" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
+            <input id="pkg-dur-${i}" value="${pkg.duration}" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
+            <input id="pkg-feat-${i}" value="${(pkg.features || []).join(', ')}" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5" />
+            <div class="flex gap-1.5">
+              <button onclick="savePackageUI(${i})" class="flex-1 rounded-lg gold-grad text-slate-950 font-black">Simpan</button>
+              <button onclick="deletePackageUI(${i})" class="px-2.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Hapus</button>
+            </div>
+          </div>`).join('');
+      }
+      const ownerPays = document.getElementById('owner-payments-list');
+      if (ownerPays) {
+        ownerPays.innerHTML = state.paymentMethods.map(p => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+            <div class="flex items-center gap-2">${getProviderBadge(p.provider)}<div><b class="text-white">${p.number}</b><p class="text-[10px] text-slate-400">${p.holder}</p></div></div>
+            <button onclick="deletePaymentUI('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold">Hapus</button>
+          </div>`).join('');
+      }
+      const ownerPorto = document.getElementById('owner-portfolio-list');
+      if (ownerPorto) {
+        ownerPorto.innerHTML = (state.portfolios || []).map(p => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+            <span class="font-bold text-white">${p.title}</span>
+            <div class="flex items-center gap-1.5">
+              <button onclick="togglePortfolioUI('${p.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-black ${p.active !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${p.active !== false ? 'ON' : 'OFF'}</button>
+              <button onclick="deletePortfolioUI('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold">Hapus</button>
+            </div>
+          </div>`).join('');
+      }
+      const memTbody = document.getElementById('owner-members-tbody');
+      if (memTbody) {
+        memTbody.innerHTML = state.registrations.map(m => `
+          <tr>
+            <td class="py-2 pr-3 font-bold text-white">${m.name}</td>
+            <td class="py-2 pr-3">@${m.username}</td>
+            <td class="py-2 pr-3 uppercase">${m.tier || 'FREE'}</td>
+            <td class="py-2 pr-3">${m.status || 'PENDING'}</td>
+            <td class="py-2"><button onclick="approveMemberUI('${m.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Approve</button></td>
+          </tr>`).join('');
+      }
+      const winSel = document.getElementById('lucky-winner-select');
+      if (winSel) winSel.innerHTML = `<option value="">🎲 Acak Otomatis</option>` + state.registrations.map(m => `<option value="${m.id}">${m.name} (@${m.username})</option>`).join('');
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      setVal('cfg-app-name', state.config.app_name || 'FXGOLD SIGNAL PRO');
+      setVal('cfg-logo-url', state.config.logo_url);
+      setVal('cfg-logo-anim', state.config.logo_anim);
+      setVal('cfg-news-custom', state.config.news_custom_code);
+      const newsDef = document.getElementById('cfg-news-default');
+      if (newsDef) newsDef.checked = String(state.config.news_default ?? 'true') !== 'false';
+      setVal('cfg-tg-token', state.config.tg_token);
+      setVal('cfg-tg-chatid', state.config.tg_chat_id);
+      setVal('cfg-wa-phone', state.config.wa_phone);
+      setVal('cfg-wa-apikey', state.config.wa_apikey);
+      setVal('cfg-gemini-key', state.config.gemini_api_key);
+      setVal('cfg-owner-user', state.config.owner_user || 'admin');
+      setVal('cfg-owner-pass', state.config.owner_pass || '8888');
+      setVal('cfg-owner-pin', state.config.owner_pin || '1234');
+    }
+
+    function addPackageUI() {
+      state.packages.push({ id: 'pkg-' + Date.now(), name: 'NEW', price: 'Rp 0', duration: '30 Hari', features: ['Fitur Baru'] });
+      saveConfigToBackend({ packages: JSON.stringify(state.packages) });
+      renderAll(); showToast('Paket baru ditambahkan!');
+    }
+
+    function savePackageUI(i) {
+      const p = state.packages[i];
+      if (!p) return;
+      p.name = document.getElementById(`pkg-name-${i}`).value.trim() || p.name;
+      p.price = document.getElementById(`pkg-price-${i}`).value.trim() || p.price;
+      p.duration = document.getElementById(`pkg-dur-${i}`).value.trim() || p.duration;
+      p.features = document.getElementById(`pkg-feat-${i}`).value.split(',').map(x => x.trim()).filter(Boolean);
+      saveConfigToBackend({ packages: JSON.stringify(state.packages) });
+      renderAll(); showToast('Paket berhasil disimpan!');
+    }
+
+    function deletePackageUI(i) {
+      requestPin(() => {
+        state.packages.splice(i, 1);
+        saveConfigToBackend({ packages: JSON.stringify(state.packages) });
+        renderAll(); showToast('Paket berhasil dihapus!');
+      });
+    }
+
+    function addPaymentUI() {
+      const p = {
+        id: 'PAY-' + Date.now(),
+        provider: document.getElementById('pay-provider').value,
+        number: document.getElementById('pay-number').value.trim(),
+        holder: document.getElementById('pay-holder').value.trim()
+      };
+      if (!p.number || !p.holder) { showToast('Nomor & atas nama wajib diisi!'); return; }
+      showLoading(true);
+      callGAS('savePaymentMethod', p).then(res => {
+        applyServerData(res); showLoading(false); showToast('Rekening ditambahkan!');
+      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+    }
+
+    function deletePaymentUI(id) {
+      requestPin(() => {
+        showLoading(true);
+        callGAS('deletePaymentMethod', { id }).then(res => {
+          applyServerData(res); showLoading(false); showToast('Rekening dihapus!');
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+      });
+    }
+
+    function scanScreenshotUI() {
+      const file = document.getElementById('ai-ss-file')?.files?.[0];
+      const out = document.getElementById('ai-ss-result');
+      if (!file) { showToast('Pilih gambar screenshot chart terlebih dahulu!'); return; }
+      const renderResults = (items) => {
+        lastAiScannedSignals = items || [];
+        out.classList.remove('hidden');
+        out.innerHTML = `<div class="flex items-center justify-between"><span class="text-xs font-bold text-emerald-400">Terdeteksi ${lastAiScannedSignals.length} order:</span><button onclick="publishAllAiSignals()" class="px-3 py-1 rounded-lg gold-grad text-slate-950 text-[10px] font-black">Publish Semua Sinyal</button></div>` +
+          lastAiScannedSignals.map((it, idx) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs">
+              <span><b>${it.dir} ${it.pair}</b> • Entry ${it.entry} | SL ${it.sl} | TP1 ${it.tp1} | TP2 ${it.tp2}</span>
+              <button onclick="publishAiSignal(lastAiScannedSignals[${idx}])" class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-black">Publish</button>
+            </div>`).join('');
+      };
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = String(reader.result || '').split(',')[1] || '';
+        showLoading(true);
+        callGAS('scanChartWithGemini', { base64, mimeType: file.type || 'image/png' }).then(res => {
+          showLoading(false);
+          if (res && res.success && Array.isArray(res.data)) { renderResults(res.data); showToast('AI Scan berhasil!'); }
+          else showToast((res && res.error) || 'Gagal scan screenshot.');
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      switchTab('dashboard');
+      loadData();
+    });
+  </script>
+</body>
+</html>
