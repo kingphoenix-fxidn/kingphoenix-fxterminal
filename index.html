@@ -378,6 +378,21 @@
           <div id="owner-portfolio-list" class="space-y-2 pt-2"></div>
         </div>
 
+        <!-- Kelola Broker Rekomendasi & Rebate -->
+        <div class="glass rounded-2xl p-5 space-y-3 border border-amber-500/30">
+          <div>
+            <h3 class="text-sm font-black text-amber-400 flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4"></i> Kelola Broker Rekomendasi & Rebate</h3>
+            <p class="text-[11px] text-slate-400">Tambahkan daftar broker rekomendasi beserta info rebate & link afiliasi untuk ditampilkan di menu Broker & Rebate.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <input id="brk-name" placeholder="Nama Broker (cth: Exness)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <input id="brk-rebate" placeholder="Info Rebate (cth: Rebate 85%)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <input id="brk-link" placeholder="Link Daftar (https://...)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+            <button onclick="addBrokerUI()" class="gold-grad text-slate-950 rounded-xl text-xs font-black py-2">+ Tambah Broker</button>
+          </div>
+          <div id="owner-brokers-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2"></div>
+        </div>
+
         <!-- Integrasi API & Keamanan Owner -->
         <div class="glass rounded-2xl p-5 space-y-4 border border-sky-500/30">
           <h3 class="text-sm font-black text-sky-400 flex items-center gap-2"><i data-lucide="key-round" class="w-4 h-4"></i> Integrasi API (Telegram, WhatsApp, Gemini) & Keamanan Owner</h3>
@@ -1575,6 +1590,17 @@
             </div>
           </div>`).join('');
       }
+      const ownerBrokers = document.getElementById('owner-brokers-list');
+      if (ownerBrokers) {
+        ownerBrokers.innerHTML = (state.brokers || []).map(b => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+            <div class="min-w-0">
+              <b class="text-white block truncate">${b.name}</b>
+              <p class="text-[10px] text-amber-400 truncate">${b.rebate || 'Rebate Tersedia'}</p>
+            </div>
+            <button onclick="deleteBrokerUI('${b.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold shrink-0">Hapus</button>
+          </div>`).join('') || '<p class="text-xs text-slate-400 col-span-full">Belum ada broker yang ditambahkan.</p>';
+      }
       const memTbody = document.getElementById('owner-members-tbody');
       if (memTbody) {
         memTbody.innerHTML = state.registrations.map(m => `
@@ -1649,6 +1675,34 @@
         showLoading(true);
         callGAS('deletePaymentMethod', { id }).then(res => {
           applyServerData(res); showLoading(false); showToast('Rekening dihapus!');
+        }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+      });
+    }
+
+    function addBrokerUI() {
+      const b = {
+        id: 'BRK-' + Date.now(),
+        name: document.getElementById('brk-name').value.trim(),
+        rebate: document.getElementById('brk-rebate').value.trim(),
+        link: document.getElementById('brk-link').value.trim()
+      };
+      if (!b.name || !b.link) { showToast('Nama broker & link daftar wajib diisi!'); return; }
+      showLoading(true);
+      callGAS('saveBroker', b).then(res => {
+        applyServerData(res);
+        document.getElementById('brk-name').value = '';
+        document.getElementById('brk-rebate').value = '';
+        document.getElementById('brk-link').value = '';
+        showLoading(false);
+        showToast('Broker rekomendasi ditambahkan!');
+      }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
+    }
+
+    function deleteBrokerUI(id) {
+      requestPin(() => {
+        showLoading(true);
+        callGAS('deleteBroker', { id }).then(res => {
+          applyServerData(res); showLoading(false); showToast('Broker berhasil dihapus!');
         }).catch(err => { showLoading(false); showToast('Error: ' + err.message); });
       });
     }
